@@ -2656,7 +2656,534 @@ Before completing the NULL chapter, make sure you can independently solve:
 - [ ] Explain TRUE, FALSE and UNKNOWN.
 - [ ] Explain NULL handling versus permanent NULL filling.
 
-**END OF PRAVEEN SIR — ORIGINAL INTERVIEW TASKS**
+33. COMMON SQL ERRORS AND MISTAKES IN NULL HANDLING
+
+This section explains common mistakes beginners make while working with NULL values in Snowflake SQL.
+
+For every mistake, understand:
+
+1. What is wrong?
+2. Why does it happen?
+3. What is the correct query?
+
+---
+
+ERROR 1: Using = NULL instead of IS NULL
+
+Incorrect query:
+
+SELECT *
+FROM EMPLOYEE
+WHERE PHONE = NULL;
+
+Problem:
+
+Normal equality comparison with NULL returns UNKNOWN.
+
+WHERE selects only TRUE conditions.
+
+Correct query:
+
+SELECT *
+FROM EMPLOYEE
+WHERE PHONE IS NULL;
+
+Remember: Always use IS NULL to identify NULL records.
+
+---
+
+ERROR 2: Using <> NULL instead of IS NOT NULL
+
+Incorrect query:
+
+SELECT *
+FROM EMPLOYEE
+WHERE PHONE <> NULL;
+
+Problem:
+
+The comparison returns UNKNOWN.
+
+Correct query:
+
+SELECT *
+FROM EMPLOYEE
+WHERE PHONE IS NOT NULL;
+
+---
+
+ERROR 3: Giving THREE arguments to NVL
+
+Incorrect query:
+
+SELECT NVL(NULL, NULL, 100);
+
+Error:
+
+NVL expects exactly 2 arguments, but 3 were supplied.
+
+Correct query:
+
+SELECT COALESCE(NULL, NULL, 100);
+
+Remember:
+
+- NVL → 2 arguments.
+- COALESCE → Multiple arguments.
+
+---
+
+ERROR 4: Confusing NVL and NVL2
+
+Incorrect understanding:
+
+Thinking NVL2 returns the first non-NULL value.
+
+That is not how NVL2 works.
+
+Correct syntax:
+
+NVL2(EXPR1, EXPR2, EXPR3)
+
+- EXPR1 NOT NULL → Return EXPR2.
+- EXPR1 NULL → Return EXPR3.
+
+Example:
+
+SELECT
+    NVL2(100, 'YES', 'NO'),
+    NVL2(NULL, 'YES', 'NO');
+
+Output:
+
+Expression| Result
+NVL2(100,'YES','NO')| YES
+NVL2(NULL,'YES','NO')| NO
+
+---
+
+ERROR 5: Using incorrect data types in NULL handling
+
+Suppose PHONE is a NUMBER column.
+
+Potentially incorrect query:
+
+SELECT NVL(PHONE, 'No Phone')
+FROM EMPLOYEE;
+
+Problem:
+
+Snowflake may attempt an implicit conversion. If the replacement cannot be converted to a compatible type, the query fails.
+
+Correct query:
+
+SELECT
+    NVL(TO_VARCHAR(PHONE), 'No Phone')
+FROM EMPLOYEE;
+
+Now both expressions return VARCHAR.
+
+Remember: Always check the data type when using NVL, COALESCE and NVL2.
+
+---
+
+ERROR 6: Using WHEN COLUMN = NULL inside CASE
+
+Incorrect query:
+
+SELECT
+    CASE
+        WHEN SALARY = NULL THEN 'No Salary'
+        ELSE 'Available'
+    END
+FROM EMPLOYEE;
+
+Problem:
+
+SALARY = NULL evaluates to UNKNOWN.
+
+Therefore, the NULL condition does not match.
+
+Correct query:
+
+SELECT
+    CASE
+        WHEN SALARY IS NULL THEN 'No Salary'
+        ELSE 'Available'
+    END AS SALARY_STATUS
+FROM EMPLOYEE;
+
+---
+
+ERROR 7: Using simple CASE to check NULL
+
+Incorrect query:
+
+SELECT
+    CASE SALARY
+        WHEN NULL THEN 'No Salary'
+        ELSE 'Available'
+    END
+FROM EMPLOYEE;
+
+Problem:
+
+Simple CASE uses equality-style value matching. NULL does not match WHEN NULL.
+
+Correct query:
+
+SELECT
+    CASE
+        WHEN SALARY IS NULL THEN 'No Salary'
+        ELSE 'Available'
+    END
+FROM EMPLOYEE;
+
+Use searched CASE for NULL conditions.
+
+---
+
+ERROR 8: Forgetting ELSE in CASE
+
+Query:
+
+SELECT
+    CASE
+        WHEN SALARY >= 30000 THEN 'High Salary'
+    END AS SALARY_STATUS
+FROM EMPLOYEE;
+
+Problem:
+
+When the condition is not TRUE, CASE returns NULL because ELSE is missing.
+
+Correct query:
+
+SELECT
+    CASE
+        WHEN SALARY >= 30000 THEN 'High Salary'
+        ELSE 'Low Salary'
+    END AS SALARY_STATUS
+FROM EMPLOYEE;
+
+---
+
+ERROR 9: Using CONCAT without handling NULL
+
+Query:
+
+SELECT CONCAT('PRAVEEN', NULL, 'KUMAR');
+
+Result:
+
+NULL.
+
+Problem:
+
+Snowflake CONCAT returns NULL if any input is NULL.
+
+Correct query:
+
+SELECT CONCAT(
+    'PRAVEEN',
+    COALESCE(NULL, ''),
+    'KUMAR'
+);
+
+Output:
+
+PRAVEENKUMAR
+
+To include spaces:
+
+SELECT
+    'PRAVEEN' || ' ' ||
+    COALESCE(NULL, '') || ' ' ||
+    'KUMAR';
+
+---
+
+ERROR 10: Updating a table without WHERE
+
+Dangerous query:
+
+UPDATE EMPLOYEE
+SET SALARY = 0;
+
+Problem:
+
+This updates SALARY for every employee.
+
+Correct query:
+
+UPDATE EMPLOYEE
+SET SALARY = 0
+WHERE SALARY IS NULL;
+
+Remember: Always verify the WHERE condition before executing UPDATE.
+
+---
+
+ERROR 11: Confusing NULL handling with permanent NULL filling
+
+Query:
+
+SELECT
+    NVL(SALARY, 0)
+FROM EMPLOYEE;
+
+Problem:
+
+This only changes the displayed output.
+
+It does not update the actual table.
+
+Permanent solution:
+
+UPDATE EMPLOYEE
+SET SALARY = 0
+WHERE SALARY IS NULL;
+
+Remember:
+
+- SELECT + NVL → Changes query output.
+- UPDATE → Changes actual table data.
+
+---
+
+ERROR 12: Confusing COALESCE with concatenation
+
+Incorrect understanding:
+
+Thinking COALESCE combines FIRST_NAME, MIDDLE_NAME and LAST_NAME.
+
+Example:
+
+SELECT COALESCE(
+    FIRST_NAME,
+    MIDDLE_NAME,
+    LAST_NAME
+)
+FROM EMPLOYEE;
+
+Actual behaviour:
+
+It returns only the first non-NULL value.
+
+It does not combine the names.
+
+Correct query to combine names:
+
+SELECT
+    COALESCE(FIRST_NAME, '') || ' ' ||
+    COALESCE(MIDDLE_NAME, '') || ' ' ||
+    COALESCE(LAST_NAME, '') AS FULL_NAME
+FROM EMPLOYEE;
+
+---
+
+ERROR 13: Using incompatible CASE result data types
+
+Potentially incorrect query:
+
+SELECT
+    CASE
+        WHEN SALARY IS NULL THEN 'No Salary'
+        ELSE SALARY
+    END
+FROM EMPLOYEE;
+
+Problem:
+
+One result is VARCHAR and the other is NUMBER. Snowflake needs compatible result types.
+
+Correct query:
+
+SELECT
+    CASE
+        WHEN SALARY IS NULL THEN 'No Salary'
+        ELSE TO_VARCHAR(SALARY)
+    END AS SALARY_STATUS
+FROM EMPLOYEE;
+
+Now both results are VARCHAR.
+
+---
+
+ERROR 14: Forgetting quotes around string values
+
+Incorrect query:
+
+SELECT NVL(NAME, NA)
+FROM EMPLOYEE;
+
+Problem:
+
+NA is interpreted as an identifier, not a string literal.
+
+Correct query:
+
+SELECT NVL(NAME, 'NA')
+FROM EMPLOYEE;
+
+Remember:
+
+- String values → Single quotes.
+- Column names → No quotes normally.
+- Numeric values → No quotes normally.
+
+---
+
+ERROR 15: Confusing NULL with empty string
+
+Example:
+
+SELECT
+    NULL IS NULL,
+    '' IS NULL,
+    'NULL' IS NULL;
+
+Results:
+
+Expression| Result
+NULL IS NULL| TRUE
+'' IS NULL| FALSE
+'NULL' IS NULL| FALSE
+
+In Snowflake, an empty string and the string 'NULL' are different from actual SQL NULL.
+
+---
+
+ERROR 16: Forgetting DECODE's special NULL matching
+
+Incorrect assumption:
+
+Thinking DECODE(NULL, NULL, 'YES') returns NULL because NULL = NULL is UNKNOWN.
+
+Correct query:
+
+SELECT DECODE(NULL, NULL, 'YES', 'NO');
+
+Output:
+
+YES
+
+Why?
+
+DECODE has special NULL matching behaviour.
+
+Two NULL values match inside DECODE.
+
+This is different from a normal equality comparison.
+
+---
+
+ERROR 17: Repeatedly executing UPDATE on SERVICE_CODE
+
+Query:
+
+UPDATE SERVICE_TABLE
+SET SERVICE_CODE =
+    CASE
+        WHEN SERVICE_CODE IS NULL THEN '1'
+        ELSE SERVICE_CODE || '|1'
+    END;
+
+Problem:
+
+If you execute this repeatedly:
+
+First execution:
+
+3 → 3|1
+
+Second execution:
+
+3|1 → 3|1|1
+
+Third execution:
+
+3|1|1 → 3|1|1|1
+
+Solution:
+
+Execute only once for the intended transformation, or add a suitable condition to prevent already-processed rows from being changed again.
+
+---
+
+34. COMMON MISTAKES — QUICK REVISION TABLE
+
+No.| Common mistake| Correct approach
+1| COLUMN = NULL| COLUMN IS NULL
+2| COLUMN <> NULL| COLUMN IS NOT NULL
+3| NVL with 3 arguments| Use COALESCE
+4| Confusing NVL2 with NVL| Understand NVL2 argument order
+5| Incompatible replacement types| Use explicit conversion
+6| SALARY = NULL inside CASE| SALARY IS NULL
+7| Simple CASE WHEN NULL| Use searched CASE
+8| Forgetting ELSE| Add ELSE when needed
+9| CONCAT with NULL| Use COALESCE
+10| UPDATE without WHERE| Add appropriate WHERE
+11| Thinking NVL updates table| Use UPDATE for permanent changes
+12| Thinking COALESCE concatenates| Use
+13| Incompatible CASE results| Convert to compatible types
+14| Missing quotes around strings| Use single quotes
+15| Treating empty string as NULL| Understand the difference
+16| Assuming normal NULL equality in DECODE| Remember special NULL matching
+17| Running UPDATE repeatedly| Prevent repeated transformations
+
+---
+
+35. ERROR-BASED INTERVIEW QUESTIONS
+
+Try answering these without looking at the solutions.
+
+Q1. Why does WHERE SALARY = NULL return no NULL records?
+
+Q2. What happens if we execute UPDATE EMPLOYEE SET SALARY = 0 without WHERE?
+
+Q3. Why does CONCAT('A', NULL, 'B') return NULL in Snowflake?
+
+Q4. Why does NVL(NULL, 10, 20) produce an error?
+
+Q5. Why should we use TO_VARCHAR when displaying No Phone for a numeric PHONE column?
+
+Q6. Why does CASE WHEN SALARY = NULL fail to identify NULL records?
+
+Q7. What happens if CASE has no ELSE and no WHEN condition matches?
+
+Q8. Does COALESCE(FIRST_NAME, MIDDLE_NAME, LAST_NAME) combine all names?
+
+Q9. Does SELECT NVL(SALARY, 0) permanently update the table?
+
+Q10. Why does DECODE(NULL, NULL, 'YES', 'NO') return YES?
+
+Q11. What is the difference between NULL and an empty string in Snowflake?
+
+Q12. What happens if we execute the SERVICE_CODE UPDATE multiple times?
+
+---
+
+36. FINAL ERROR-CHECKING CHECKLIST
+
+Before executing a NULL-related SQL query, ask yourself:
+
+- [ ] Am I using IS NULL instead of = NULL?
+- [ ] Am I using IS NOT NULL instead of <> NULL?
+- [ ] Am I passing the correct number of arguments?
+- [ ] Are the data types compatible?
+- [ ] Am I using searched CASE for NULL conditions?
+- [ ] Have I included ELSE when a default output is required?
+- [ ] Am I handling NULL before concatenation?
+- [ ] Am I using single quotes for string values?
+- [ ] Have I included the correct WHERE condition in UPDATE?
+- [ ] Do I want to change the displayed output or permanently update the table?
+- [ ] Have I verified the output after executing UPDATE?
+- [ ] Am I accidentally repeating an UPDATE transformation?
+
+FINAL RULE: Don't just memorise the correct SQL query. Understand why the incorrect query fails. That is how you become good at SQL debugging and real-time interview problem solving.
+
+END OF COMMON ERRORS AND MISTAKES — NULL HANDLING
 
 
 # END OF NULL HANDLING — SNOWFLAKE SQL
