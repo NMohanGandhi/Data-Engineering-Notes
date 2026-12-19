@@ -2656,6 +2656,7 @@ Before completing the NULL chapter, make sure you can independently solve:
 - [ ] Explain TRUE, FALSE and UNKNOWN.
 - [ ] Explain NULL handling versus permanent NULL filling.
 
+
 33. COMMON SQL ERRORS AND MISTAKES IN NULL HANDLING
 
 This section explains common mistakes beginners make while working with NULL values in Snowflake SQL.
@@ -3185,9 +3186,3 @@ FINAL RULE: Don't just memorise the correct SQL query. Understand why the incorr
 
 END OF COMMON ERRORS AND MISTAKES — NULL HANDLING
 
-
-# END OF NULL HANDLING — SNOWFLAKE SQL
-
-**Learning rule:** Understand the concept → Learn the syntax → Execute examples → Predict outputs → Solve exercises independently.
-
-Do not move to the next topic until you can handle NULL values without looking at these notes.
